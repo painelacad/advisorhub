@@ -1047,6 +1047,19 @@ body.locked>header,body.locked>main,body.locked>footer,body.locked>.admin-bar,bo
 .chip .sw.sw-pal{border-radius:50%;background:#fff;border:1.5px solid var(--ink-2)}
 .cfp-fld .cfp-ck{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:14px;font-weight:600;cursor:pointer}
 .cfp-fld .cfp-ck input{width:18px;height:18px;accent-color:var(--red)}
+
+/* créditos CFP direto na lista da Gestão */
+.at-cfp{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;margin-left:-10px;border-radius:10px;font-size:13.5px;text-align:left}
+.at-cfp:hover{background:var(--red-50)}
+.at-cfp b{color:#0E6B5C}
+.at-cfp .cfp{width:24px;height:24px}
+.at-cfp-add{font-weight:700;color:var(--red-ink)}
+.at-cfp-ed{display:grid;gap:8px;min-width:210px}
+.at-cfp-ed select,.at-cfp-ed input{height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:13.5px;background:#fff}
+.at-cfp-ed input{width:80px;margin-right:6px}
+.at-cfp-ed label{font-size:13px;color:var(--ink-2);font-weight:600}
+.at-cfp-ed span{display:flex;gap:6px}
+.at-cfp-ed .err{color:#B42318;font-size:12px}
 </style>
 <script>
 /* Rede de segurança: se o portal não conseguir abrir, mostra o motivo e um botão para resolver (em vez de tela em branco). */
@@ -1192,12 +1205,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <div class="atable-wrap">
       <div class="atable-tools">
         <div class="field"><svg class="lens" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="adminSearch" type="search" placeholder="Buscar treinamento" aria-label="Buscar treinamento" autocomplete="off"></div>
-        <div class="field"><select id="adminVis" aria-label="Visibilidade"><option value="all">Todas as visibilidades</option><option value="public">Publicados</option><option value="hidden">Ocultos</option><option value="custom">Criados por administradores</option></select><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div>
+        <div class="field"><select id="adminVis" aria-label="Visibilidade"><option value="all">Todas as visibilidades</option><option value="public">Publicados</option><option value="hidden">Ocultos</option><option value="cfp">Valem créditos CFP</option><option value="semcfp">Sem créditos CFP</option><option value="custom">Criados por administradores</option></select><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div>
         <span class="cnt" id="adminCount"></span>
       </div>
       <div class="atable-scroll">
         <table class="atable">
-          <thead><tr><th>Treinamento</th><th>Tópico</th><th>Status</th><th>Visível p/ advisors</th><th>Próxima turma</th><th style="text-align:right">Ações</th></tr></thead>
+          <thead><tr><th>Treinamento</th><th>Tópico</th><th>Status</th><th>Tipo e créditos CFP</th><th>Visível p/ advisors</th><th>Próxima turma</th><th style="text-align:right">Ações</th></tr></thead>
           <tbody id="adminRows"></tbody>
         </table>
       </div>
@@ -2740,17 +2753,23 @@ function renderAdmin(){
     [all.length,"treinamentos no total"],[all.length-hid,"publicados"],[hid,"ocultos para advisors"],[cus,"criados por administradores"]
   ].map(([n,l])=>`<div class="asum"><b>${n}</b><span>${l}</span></div>`).join("");
   const q=norm(state.aq.trim());
-  const list = all.filter(c=>(state.avis==="all"||(state.avis==="custom"?c.origin==="custom":c.visibility===state.avis)) && (!q||norm(`${c.name} ${c.sym} ${c.comp} ${BLOCS[c.bloc].name}`).includes(q)));
+  const list = all.filter(c=>(state.avis==="all"||(state.avis==="custom"?c.origin==="custom":state.avis==="cfp"?!!c.cfp:state.avis==="semcfp"?!c.cfp:c.visibility===state.avis)) && (!q||norm(`${c.name} ${c.sym} ${c.comp} ${BLOCS[c.bloc].name}`).includes(q)));
   $("#adminRows").innerHTML = list.length ? list.map(c=>{
     const fs=futureSlots(c), ns=fs[0];
     return `<tr class="${c.visibility==="hidden"?"row-hid":""}">
       <td><div class="at-name"><span class="el sm ${c.status==="ok"?"":c.status}" style="--c:${BLOCS[c.bloc].color}"><span class="s">${esc(c.sym)}</span></span><div><b>${esc(c.name)}</b><small>#${c.num}${c.origin==="custom"?" · criado por admin":""}${c.origin==="base"&&store.edits[c.num]?" · editado":""}</small></div></div></td>
       <td><span class="at-topic"><i style="background:${BLOCS[c.bloc].color}"></i>${BLOCS[c.bloc].name}</span><small class="at-sub">${esc(c.comp)}</small></td>
       <td>${badge(c.status)}</td>
+      <td class="at-cfp-td">${window.cfpEditando===c.num?`<form class="at-cfp-ed" data-cfp-form="${c.num}">
+          <select name="tipo" aria-label="Tipo"><option value="treinamento" ${c.tipo!=="palestra"?"selected":""}>Treinamento</option><option value="palestra" ${c.tipo==="palestra"?"selected":""}>Palestra</option></select>
+          <label><input type="number" name="cfp" min="0" max="99" step="0.5" inputmode="decimal" value="${c.cfp||""}" placeholder="0" aria-label="Créditos CFP"> créditos CFP</label>
+          <small class="err" data-cfp-err></small>
+          <span><button class="btn btn-primary btn-sm" type="submit">Salvar</button><button class="btn btn-outline btn-sm" type="button" data-cfp-cancel>Cancelar</button></span></form>`
+        :`<button class="at-cfp" type="button" data-cfp-edit="${c.num}" title="Editar tipo e créditos CFP">${c.cfp?`<span class="cfp"></span><b>${esc(cfpTxt(c.cfp))}</b>`:`<span class="at-cfp-add">+ Incluir créditos CFP</span>`}</button><small class="at-sub">${tipoTxt(c)}</small>`}</td>
       <td><button class="switch ${c.visibility==="public"?"on":""}" data-vis="${c.num}" role="switch" aria-checked="${c.visibility==="public"}" aria-label="Visível para advisors"><span></span></button><small class="at-sub">${c.visibility==="public"?"Publicado":"Oculto"}</small></td>
       <td>${ns?`<b class="at-date">${fShort(ns.iso)}</b><small class="at-sub">${plural(fs.length,"turma aberta","turmas abertas")}</small>`:`<small class="at-sub">Sem turmas futuras</small>`}</td>
       <td class="at-acts"><button data-open="${c.num}" title="Ver">${ICON.eye}</button><button data-edit="${c.num}" title="Editar">${ICON.edit}</button><button data-del="${c.num}" title="Remover" class="danger">${ICON.trash}</button></td>
-    </tr>`;}).join("") : `<tr><td colspan="6" class="at-empty">Nenhum treinamento encontrado.</td></tr>`;
+    </tr>`;}).join("") : `<tr><td colspan="7" class="at-empty">Nenhum treinamento encontrado.</td></tr>`;
   $("#adminRows").querySelectorAll("[data-vis]").forEach(b=>b.onclick=()=>toggleVisibility(+b.dataset.vis));
   $("#adminRows").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openForm(+b.dataset.edit));
   $("#adminRows").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>askRemove(+b.dataset.del));
@@ -6061,6 +6080,30 @@ async function soAtualizar(id, campos){
     peSalvar({"Solicitações":SOLIC.map(x=>({"Recebida em":new Date(x.criado_em),"Tipo":x.tipo==="sugestao"?"Sugestão de tema":"Solicitação de líder","Tema":x.tema,"Objetivo":x.objetivo,"Formato":x.formato,"Pessoas":x.qtd_pessoas,"Prazo":x.prazo||"",
       "Público":x.publico||"","Observações":x.observacoes||"","Líder":x.solicitante_nome||"","E-mail do líder":x.solicitante_email,"Situação":x.status,"Resposta":x.resposta||"",
       "Atualizada em":x.atualizado_em?new Date(x.atualizado_em):null,"Atualizada por":x.atualizado_por||""}))}, `hub-advisor-solicitacoes-${new Date().toISOString().slice(0,10)}`); };
+})();
+
+
+/* ---------- Gestão: tipo e créditos CFP direto na lista (sem abrir o formulário) ---------- */
+window.cfpEditando=null;
+(function cfpInlineWire(){
+  const rows=$("#adminRows"); if(!rows) return;
+  rows.addEventListener("click",e=>{
+    const ed=e.target.closest("[data-cfp-edit]"); if(ed){ window.cfpEditando=+ed.dataset.cfpEdit; renderAdmin(); const inp=rows.querySelector('[data-cfp-form] input[name=cfp]'); if(inp){ inp.focus(); inp.select(); } return; }
+    if(e.target.closest("[data-cfp-cancel]")){ window.cfpEditando=null; renderAdmin(); }
+  });
+  rows.addEventListener("keydown",e=>{ if(e.key==="Escape" && e.target.closest("[data-cfp-form]")){ window.cfpEditando=null; renderAdmin(); } });
+  rows.addEventListener("submit",async e=>{
+    const f=e.target.closest("[data-cfp-form]"); if(!f) return; e.preventDefault();
+    const num=+f.dataset.cfpForm, er=f.querySelector("[data-cfp-err]"), v=String(f.cfp.value).trim().replace(",",".");
+    let cfp=null;
+    if(v!=="" && Number(v)!==0){ const n=Number(v); if(!(n>0&&n<=99) || Math.round(n*2)!==n*2){ er.textContent="De 0,5 a 99, de meio em meio. Deixe vazio ou 0 para tirar."; return; } cfp=n; }
+    const btn=f.querySelector('button[type=submit]'); btn.disabled=true; btn.textContent="Salvando…";
+    const {error}=await db.rpc("admin_treinamento_extras",{p_id:num, p_tipo:f.tipo.value==="palestra"?"palestra":"treinamento", p_creditos_cfp:cfp});
+    if(error){ btn.disabled=false; btn.textContent="Salvar";
+      er.textContent = /admin_treinamento_extras/.test(error.message)&&/(find|exist|schema cache)/i.test(error.message) ? "Falta rodar o arquivo hub_cfp_palestra.sql no Supabase (SQL Editor)." : error.message; return; }
+    window.cfpEditando=null; await sbReload();
+    toast(cfp?`${byNum[num]?byNum[num].name:"Treinamento"}: ${cfpTxt(cfp)}`:`${byNum[num]?byNum[num].name:"Treinamento"}: sem créditos CFP`);
+  });
 })();
 
 /* ---------- formulário: créditos CFP ---------- */
